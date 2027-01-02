@@ -7876,11 +7876,11 @@ impl App {
     }
 
     /// The avatar under the pointer for its name tag, itself or the wearer
-    /// of what is there: the face drawn there first, our own body and the
-    /// worn meshes a click passes through included, then what the hover
-    /// `found`.
+    /// of what is there: the face drawn there, our own body and the worn
+    /// meshes a click passes through included, and what the hover `found`,
+    /// in the order of `HoverDrawn::for_tag`.
     fn avatar_hovered(&self, found: Option<(usize, glam::Vec3)>) -> Option<uuid::Uuid> {
-        [self.hover_drawn.shown(), found].into_iter().flatten().find_map(|(idx, point)| {
+        self.hover_drawn.for_tag(found).into_iter().flatten().find_map(|(idx, point)| {
             match crate::hover_tips::subject_at(&self.world, Some(idx), point) {
                 Some(crate::hover_tips::Subject::Avatar { id, .. }) => Some(id),
                 _ => None,

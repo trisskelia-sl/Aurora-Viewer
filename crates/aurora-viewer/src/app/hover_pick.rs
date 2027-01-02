@@ -262,6 +262,8 @@ impl Cost {
 pub(super) struct HoverDrawn {
     pending: Option<(u64, Question, Instant)>,
     kept: Option<Kept>,
+    /// The pointer's question at the last frame that asked.
+    now: Option<Question>,
     last_request: Option<Instant>,
     /// AURORA_HOVER_TRACE: what the last line said.
     traced: Option<(Source, Option<usize>)>,
@@ -278,11 +280,20 @@ impl HoverDrawn {
         self.kept = None;
     }
 
-    /// The object the last answer saw under the pointer and where, our own
-    /// body and the worn meshes a click passes through included: whose name
-    /// tag to show again. None while nothing worn nor rigged is near the ray.
-    pub(super) fn shown(&self) -> Option<(usize, Vec3)> {
-        self.kept.filter(|kept| kept.at.elapsed() < REFRESH * 2)?.shown
+    /// The objects whose avatar may show its name tag again, the first to
+    /// try first: what the last answer saw under the pointer, our own body
+    /// and the worn meshes a click passes through included, and what this
+    /// frame's search `found`. An answer for a pixel the pointer has left
+    /// comes second: the pointer may be on another avatar by now.
+    pub(super) fn for_tag(&self, found: Option<(usize, Vec3)>) -> [Option<(usize, Vec3)>; 2] {
+        let Some(kept) = self.kept.filter(|kept| kept.at.elapsed() < REFRESH * 2) else {
+            return [found, None];
+        };
+        if self.now.is_some_and(|now| kept.question.same_ray(&now)) {
+            [kept.shown, found]
+        } else {
+            [found, kept.shown]
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -359,6 +370,7 @@ impl HoverDrawn {
             depth,
             far,
         };
+        self.now = Some(question);
         let now = Instant::now();
         if let Some((ticket, asked, started)) = self.pending {
             let late = now.duration_since(started) >= TIMEOUT;
@@ -649,6 +661,39 @@ mod tests {
         assert_eq!(behind((Some(Vec3::X * 4.9), Some(3)), &q), 0.0);
         assert_eq!(behind(kept.hit, &Question { depth: None, ..q }), 0.0);
         assert_eq!(behind((None, None), &q), 0.0);
+    }
+
+    #[test]
+    fn a_tag_follows_the_pointer_before_an_answer_it_has_left() {
+        let q = Question {
+            ray: (Vec3::ZERO, Vec3::X),
+            depth: None,
+            far: 128.0,
+        };
+        let (drawn, found) = (Some((1, Vec3::X)), Some((2, Vec3::Y)));
+        let kept = Kept {
+            question: q,
+            hit: (None, None),
+            at: Instant::now(),
+            under: None,
+            behind: 0.0,
+            shown: drawn,
+        };
+        let mut hover = HoverDrawn {
+            kept: Some(kept),
+            now: Some(q),
+            ..HoverDrawn::default()
+        };
+        assert_eq!(hover.for_tag(found), [drawn, found]);
+        // the pointer went on to another avatar: the search of this frame
+        // first, the old answer only when it names nobody
+        hover.now = Some(Question {
+            ray: (Vec3::ZERO, Vec3::Y),
+            ..q
+        });
+        assert_eq!(hover.for_tag(found), [found, drawn]);
+        hover.kept = None;
+        assert_eq!(hover.for_tag(found), [found, None]);
     }
 
     #[test]
