@@ -79,7 +79,11 @@ impl Look {
     fn entry_h(self, ui: &egui::Ui) -> (f32, f32) {
         let gap = crate::ui::widgets::two_lines_gap(ui, &egui::FontId::proportional(13.0), &egui::FontId::proportional(11.0), LINE_GAP);
         match self {
-            Look::OneLine => (SLIM_ENTRY_H, gap),
+            // a large text (a skin's scale and Preferences' together) needs more
+            Look::OneLine => {
+                let line = ui.fonts_mut(|f| f.row_height(&egui::FontId::proportional(13.0)));
+                (SLIM_ENTRY_H.max(line + 2.0), gap)
+            }
             _ => (ENTRY_H + gap - LINE_GAP, gap),
         }
     }

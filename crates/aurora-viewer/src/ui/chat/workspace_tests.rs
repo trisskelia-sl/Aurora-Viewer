@@ -576,6 +576,25 @@ fn slim_entries_are_one_line_in_a_narrower_column() {
     );
 }
 
+/// With the largest text (a skin's scale of 2 and Preferences' of 2), the
+/// slim entries grow: the names keep inside their own entry.
+#[test]
+fn slim_entries_grow_with_the_text() {
+    let mut h = Harness::new(ChatStyle::Aurora);
+    h.st.slim_list = true;
+    crate::ui::fonts::set_scale(&h.frames.ctx, 4.0);
+    crate::ui::widgets::place_floater(&h.frames.ctx, "conversations", egui::pos2(20.0, 20.0), egui::vec2(600.0, 420.0));
+    h.settle();
+    let line = h.frames.ctx.fonts_mut(|f| f.row_height(&egui::FontId::proportional(13.0)));
+    assert!(line > 28.0, "the text outgrows the usual entry: {line}");
+    let (jane, bob) = (
+        h.rect(entry_id(Pinned::Conversation(JANE))),
+        h.rect(entry_id(Pinned::Conversation(BOB))),
+    );
+    assert!(jane.height() >= line && bob.height() >= line, "{line} {jane:?} {bob:?}");
+    assert!(!jane.intersects(bob), "{jane:?} {bob:?}");
+}
+
 /// A key pressed and released (a key egui still holds down comes back as
 /// a repeat).
 fn key(key: egui::Key, modifiers: egui::Modifiers) -> Vec<egui::Event> {
